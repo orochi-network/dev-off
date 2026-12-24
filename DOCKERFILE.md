@@ -1,6 +1,6 @@
 # Dockerfile Generator
 
-A bash script that automatically generates optimized, multi-stage Dockerfiles for Node.js, Next.js, and Nginx projects.
+A bash script that automatically generates optimized, multi-stage Dockerfiles for Node.js, Next.js, Nginx, and Strapi projects.
 
 ## Overview
 
@@ -47,12 +47,19 @@ See [GitHub Actions Integration](#github-actions-integration) section below.
 
 ## Available Templates
 
+Every template builds in `orochinetwork/almalinux:node-dev` (AlmaLinux 10, Node.js
+26, build toolchain, `corepack` enabled), unless overridden with `--builder-image`.
+
 | Template | Runner Image | Use Case |
 |----------|--------------|----------|
-| `node` | `node:24-alpine` | Node.js backend applications |
-| `next` | `node:24-alpine` | Next.js applications (SSR/SSG) |
+| `node` | `orochinetwork/almalinux:node` | Node.js backend applications |
+| `next` | `orochinetwork/almalinux:node` | Next.js applications (SSR/SSG) |
 | `nginx` | `nginx:stable-alpine` | Static websites (React, Vue, HTML) |
-| `strapi` | `node:22-trixie-slim` | Strapi headless CMS (glibc runner for `sharp`/`libvips`) |
+| `strapi` | `orochinetwork/almalinux:node` | Strapi headless CMS (glibc runner for `sharp`/`libvips`) |
+
+`orochinetwork/almalinux:node` is a glibc AlmaLinux 10 minimal image with Node.js
+26 and `corepack`, and no compiler, so `node_modules` built in the builder run
+unchanged in the runner.
 
 List all templates with details:
 
@@ -68,7 +75,8 @@ List all templates with details:
 | `-f, --file FILE` | File/directory to copy (repeatable) | None |
 | `-c, --command CMD` | Container CMD command | `["npm", "start"]` |
 | `-b, --build CMD` | Custom build command | Auto-detected |
-| `-r, --runner-image IMAGE` | Custom runner image | Template default |
+| `-r, --runner-image IMAGE` | Custom runner image (`node`/`next`/`strapi`) | Template default |
+| `--builder-image IMAGE` | Custom builder image (all templates); must provide a `node` user/group with home `/home/node` | `orochinetwork/almalinux:node-dev` |
 | `--run CMD` | Extra RUN command in runner (repeatable) | None |
 | `--dry-run` | Print to stdout instead of file | `false` |
 | `-l, --list` | List available templates | - |
@@ -89,9 +97,9 @@ Copies from builder workdir to runner workdir automatically.
 Generated output:
 
 ```dockerfile
-COPY --from=builder --chown=node:node /home/ubuntu/app/package.json ./package.json
-COPY --from=builder --chown=node:node /home/ubuntu/app/build ./build
-COPY --from=builder --chown=node:node /home/ubuntu/app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /home/node/app/package.json ./package.json
+COPY --from=builder --chown=node:node /home/node/app/build ./build
+COPY --from=builder --chown=node:node /home/node/app/node_modules ./node_modules
 ```
 
 ### Two Arguments with Semicolon (Custom Paths)
@@ -131,6 +139,22 @@ COPY --from=builder --chown=nginx:nginx build /usr/share/nginx/html
   -c '["node", "dist/server.js"]'
 ```
 
+### Custom Builder Image
+
+```bash
+./dockerfile.sh -t node \
+  --builder-image node:24-trixie \
+  -r node:24-trixie-slim \
+  -f package.json \
+  -f build \
+  -f node_modules
+```
+
+The builder stage runs as `node:node` in `/home/node/app` and writes build-time
+credentials to `/home/node`, so a custom builder image must provide a `node` user
+and group whose home is `/home/node` (the official `node` images do). Pair it with
+a runner on the same libc, so native modules in `node_modules` still load.
+
 ### Next.js Application
 
 ```bash
@@ -161,9 +185,9 @@ COPY --from=builder --chown=nginx:nginx build /usr/share/nginx/html
 
 ### Strapi Headless CMS
 
-`strapi` defaults to the glibc runner `node:22-trixie-slim` (Strapi's native
-`sharp`/`libvips` are built against glibc and break at runtime on Alpine/musl). It
-enables `corepack` (Strapi ships Yarn 4 berry; the base image only carries Yarn 1),
+`strapi` defaults to the glibc runner `orochinetwork/almalinux:node` (Strapi's
+native `sharp`/`libvips` are built against glibc and break at runtime on
+Alpine/musl). It enables `corepack` (Strapi uses Yarn 4 berry) in both stages,
 sets `ENV NODE_ENV=production`, `EXPOSE 1337`, and defaults `CMD` to
 `["npm", "run", "start"]`.
 
@@ -201,7 +225,8 @@ If you must override the runner image, keep it glibc-based:
 
 ```bash
 ./dockerfile.sh -t node \
-  -r node:22-alpine \
+  --builder-image node:24-trixie \
+  -r node:24-trixie-slim \
   -f package.json \
   -f tsconfig.json \
   -f migrations \
@@ -244,22 +269,22 @@ The generated Dockerfile follows this structure:
 
 ```dockerfile
 # ============ BUILDER STAGE ============
-FROM orochinetwork/ubuntu:node AS builder
+FROM orochinetwork/almalinux:node-dev AS builder
 
-ARG BUILDER_WORKDIR=/home/ubuntu/app
+ARG BUILDER_WORKDIR=/home/node/app
 
 # Setup NPM/Yarn credentials (mounted as secret)
 RUN --mount=type=secret,id=npm_access_token ...
 
 WORKDIR ${BUILDER_WORKDIR}
-COPY --chown=ubuntu:ubuntu . .
-USER ubuntu:ubuntu
+COPY --chown=node:node . .
+USER node:node
 
 # Build command (custom, local, or remote script)
 RUN ...
 
 # ============ RUNNER STAGE ============
-FROM node:24-alpine AS runner
+FROM orochinetwork/almalinux:node AS runner
 
 ARG RUNNER_WORKDIR=/home/node/app
 
@@ -285,10 +310,10 @@ CMD ["npm", "start"]
 
 | Setting | Builder | Runner (node/next) | Runner (nginx) | Runner (strapi) |
 |---------|---------|-------------------|----------------|-----------------|
-| Base Image | `orochinetwork/ubuntu:node` | `node:24-alpine` | `nginx:stable-alpine` | `node:22-trixie-slim` |
-| User | `ubuntu` | `node` | `nginx` | `node` |
-| Group | `ubuntu` | `node` | `nginx` | `node` |
-| Workdir | `/home/ubuntu/app` | `/home/node/app` | `/usr/share/nginx/html` | `/home/node/app` |
+| Base Image | `orochinetwork/almalinux:node-dev` | `orochinetwork/almalinux:node` | `nginx:stable-alpine` | `orochinetwork/almalinux:node` |
+| User | `node` | `node` | `nginx` | `node` |
+| Group | `node` | `node` | `nginx` | `node` |
+| Workdir | `/home/node/app` | `/home/node/app` | `/usr/share/nginx/html` | `/home/node/app` |
 
 ### Template-Specific Features
 
@@ -306,11 +331,12 @@ CMD ["npm", "start"]
 - Auto-defaults to copying `build/` to `/usr/share/nginx/html` if no files specified
 
 #### Strapi (`-t strapi`)
-- Runner defaults to **`node:22-trixie-slim`** (glibc — **required**: Strapi's
-  native `sharp`/`libvips` are built against glibc and break at runtime on
-  Alpine/musl). A `-r`/`RUNNER_IMAGE` override is still honored — keep it glibc.
-- Enables `corepack` in both the builder and the runner (Strapi uses Yarn 4 berry;
-  the base image ships Yarn 1).
+- Runner defaults to **`orochinetwork/almalinux:node`** (glibc — **required**:
+  Strapi's native `sharp`/`libvips` are built against glibc and break at runtime
+  on Alpine/musl). A `-r`/`RUNNER_IMAGE` override is still honored — keep it glibc.
+- Enables `corepack` in both the builder and the runner (Strapi uses Yarn 4
+  berry). The default images already enable it; the explicit layer keeps custom
+  `-r`/`--builder-image` images working.
 - Includes `ENV NODE_ENV=production` and `EXPOSE 1337`
 - Default CMD: `["npm", "run", "start"]`
 - Auto-defaults to copying `config src database public types dist .strapi
