@@ -16,11 +16,15 @@ Docker template help our CI/CD alway up to date
 
 ### Requirement
 
-All repo must include `./scripts/build-prod.sh`, this will be used to build for building images.
+The generated Dockerfile builds the application with, in order of precedence:
+
+1. the command given with `-b | --build`;
+2. `./scripts/build-prod.sh`, when the repository has one;
+3. otherwise `scripts/build-prod-<template>.sh`, fetched from this repository at build time (`strapi` uses `build-prod-node.sh`). Pin `BASE_REVISION` to a commit SHA or tag to avoid trusting a moving branch.
 
 ### Node.js Application
 
-- `-t | --template`: Template to use, now we support `node`, `next`, `nginx` and `strapi`
+- `-t | --template`: Template to use, one of `node`, `next`, `nginx` and `strapi`
   - `node`: Using for Node.js application
   - `next`: Using for Next.js application
   - `nginx`: Using for React.js application or static website
@@ -29,7 +33,7 @@ All repo must include `./scripts/build-prod.sh`, this will be used to build for 
 - `-c | --command`: Command to be executed, default to `["npm", "start"]`
 
 ```bash
-curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfile.sh | bash -- -t node -f package.json -f node_modules -f build -c "[\"yarn\", \"start\"]"
+curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfile.sh | bash -s -- -t node -f package.json -f node_modules -f build -c "[\"yarn\", \"start\"]"
 ```
 
 ### Static website
@@ -37,5 +41,5 @@ curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfil
 Build result **MUST** be in `./build`
 
 ```bash
-curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfile.sh | bash -- -t nginx
+curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfile.sh | bash -s -- -t nginx
 ```

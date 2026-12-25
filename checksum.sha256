@@ -1,9 +1,9 @@
+0df861cd498c570e0c78eab812f8018b5772c75fba8db90cbc86b7ca02bdba65  ./dockerfile.sh
 39022db22b91e49fb46b729d9b3ff1e7bd6453e9d58eb953e6294552a10572bd  ./scripts/build-prod-next.sh
 4939e1364e91cfbb589ddf645ae26530a1e4ecbb4e21c607aad8ee64c9414bca  ./scripts/build-prod-node.sh
-4aa825fa514655414968415bebfbec5b0252803fbba16e994b29ff1fd3004110  ./check-ssh.sh
 50ccbdac6d1352380b4b0c721ef2d89da89ba2fe5b245472af25e1210483439b  ./Dockerfile.template
 6e4f67575755fde65b19ebe35fa2c640e090caebad33ba7ef6cd351686130332  ./ssh-allowed-signers
-8ee2f8fbd79b70707ce7e479f4a07cf51fee8e3ec3de3513030cd669ca1920c7  ./dockerfile.sh
+9ab7aadcc6e1b808dc179d727a1430c4165857ce765686c9549267d480ea1ec2  ./check-ssh.sh
 b91f937cd1cb02aa50bd327a133ee6722b945a0254ebd3f31a0ec23b72f9fa6f  ./scripts/build-prod-nginx.sh
 f15c4e8e374105e07ab7de3cf94e3ec6aaccd02a76ca9907368782612bc7e50f  ./configs/nginx.conf
 fcf790d01c0ccde52a74a4fa49df33ba9a0f6210868dfa7895048a58bd613710  ./generate-yarn-npm.sh

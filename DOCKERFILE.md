@@ -38,7 +38,7 @@ chmod +x dockerfile.sh
 
 ```bash
 # Pin to a specific commit/tag for reproducibility
-BASE_REVISION="main" curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfile.sh | bash -s -- -t next -f .next
+curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfile.sh | BASE_REVISION="main" bash -s -- -t next -f .next
 ```
 
 ### Option 3: Use via GitHub Actions
@@ -74,7 +74,8 @@ List all templates with details:
 | `-t, --template TYPE` | Template type: `node`, `nginx`, `next`, `strapi` | Required |
 | `-f, --file FILE` | File/directory to copy (repeatable) | None |
 | `-c, --command CMD` | Container CMD command | `["npm", "start"]` |
-| `-b, --build CMD` | Custom build command | Auto-detected |
+| `-b, --build CMD` | Custom build command | `./scripts/build-prod.sh` if present, else the remote `build-prod-<template>.sh` |
+| `-e, --env-file FILE` | Copy `FILE` into the builder as `.env` before the build | None |
 | `-r, --runner-image IMAGE` | Custom runner image (`node`/`next`/`strapi`) | Template default |
 | `--builder-image IMAGE` | Custom builder image (all templates); must provide a `node` user/group with home `/home/node` | `orochinetwork/almalinux:node-dev` |
 | `--run CMD` | Extra RUN command in runner (repeatable) | None |
@@ -104,17 +105,20 @@ COPY --from=builder --chown=node:node /home/node/app/node_modules ./node_modules
 
 ### Two Arguments with Semicolon (Custom Paths)
 
-For cases where source and destination paths differ.
+For cases where source and destination paths differ. A relative source is resolved
+against the builder workdir (`/home/node/app`); an absolute source is used as given.
+The destination is used as given. At most one `;` is allowed.
 
 ```bash
-./dockerfile.sh -t nginx -f "nginx.conf;/etc/nginx/conf.d/default.conf" -f "build;/usr/share/nginx/html"
+./dockerfile.sh -t nginx -f "nginx.conf;/etc/nginx/conf.d/default.conf" -f "build;/usr/share/nginx/html" -f "/opt/out;/srv/out"
 ```
 
 Generated output:
 
 ```dockerfile
-COPY --from=builder --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder --chown=nginx:nginx build /usr/share/nginx/html
+COPY --from=builder --chown=nginx:nginx /home/node/app/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder --chown=nginx:nginx /home/node/app/build /usr/share/nginx/html
+COPY --from=builder --chown=nginx:nginx /opt/out /srv/out
 ```
 
 ## Examples
@@ -250,7 +254,7 @@ The script determines the build command in this order:
 
 1. **Custom command** (`-b` option) - If provided, uses this command
 2. **Local script** - If `scripts/build-prod.sh` exists in your project
-3. **Remote script** - Downloads from `build-prod-{template}.sh`
+3. **Remote script** - Downloads `build-prod-{template}.sh` from this repository (`strapi` uses `build-prod-node.sh`)
 
 ```
 Priority:
@@ -446,9 +450,13 @@ If you need to customize the Dockerfile template, create a `Dockerfile.template`
 | `{{builder_base_image}}` | Builder stage base image |
 | `{{builder_user}}` | Builder user name |
 | `{{builder_group}}` | Builder group name |
+| `{{builder_corepack_run}}` | `corepack enable` layer for the builder stage |
+| `{{env_copy}}` | `COPY` of the `--env-file` file |
 | `{{runner_base_image}}` | Runner stage base image |
 | `{{runner_user}}` | Runner user name |
 | `{{runner_group}}` | Runner group name |
+| `{{runner_workdir}}` | Runner working directory |
+| `{{corepack_run}}` | `corepack enable` layer for the runner stage |
 | `{{build_command}}` | Build command(s) |
 | `{{copy_instructions}}` | COPY instructions |
 | `{{runner_commands}}` | Extra RUN commands |
@@ -511,5 +519,5 @@ wrong Dockerfile.
    verify with `./dockerfile.sh -t <template> --dry-run`. CI runs the same
    dry-run smoke test.
 
-> The `rust` template is intentionally **not** implemented yet — follow the steps
-> above to add it rather than re-enabling the old placeholder.
+> The `rust` template is intentionally not implemented; follow the steps above to
+> add it rather than re-enabling the old placeholder.
