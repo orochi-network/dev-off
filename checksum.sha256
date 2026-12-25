@@ -3,7 +3,7 @@
 4aa825fa514655414968415bebfbec5b0252803fbba16e994b29ff1fd3004110  ./check-ssh.sh
 50ccbdac6d1352380b4b0c721ef2d89da89ba2fe5b245472af25e1210483439b  ./Dockerfile.template
 6e4f67575755fde65b19ebe35fa2c640e090caebad33ba7ef6cd351686130332  ./ssh-allowed-signers
-8ee2f8fbd79b70707ce7e479f4a07cf51fee8e3ec3de3513030cd669ca1920c7  ./dockerfile.sh
+90d22bbaedfe29f336875cfdffc67b9f7ad435550c46d580f016b0d34ff05585  ./dockerfile.sh
 b91f937cd1cb02aa50bd327a133ee6722b945a0254ebd3f31a0ec23b72f9fa6f  ./scripts/build-prod-nginx.sh
 f15c4e8e374105e07ab7de3cf94e3ec6aaccd02a76ca9907368782612bc7e50f  ./configs/nginx.conf
 fcf790d01c0ccde52a74a4fa49df33ba9a0f6210868dfa7895048a58bd613710  ./generate-yarn-npm.sh

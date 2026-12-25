@@ -65,7 +65,8 @@ Options:
   -c, --command CMD          CMD to run (default: ["npm", "start"])
   -f, --file FILE            File/directory to copy (can be used multiple times)
                              Format: "file" or "src;dst" for custom paths
-  -b, --build CMD            Custom build command (default: uses build-prod.sh)
+  -b, --build CMD            Custom build command (default: ./scripts/build-prod.sh when
+                             present, else the remote scripts/build-prod-<template>.sh)
   -r, --runner-image IMAGE   Custom runner image (default: orochinetwork/almalinux:node
                              for node/next/strapi; nginx always uses nginx:stable-alpine)
   --builder-image IMAGE      Custom builder image for every template
@@ -79,14 +80,19 @@ Options:
 
 File Copy Behavior:
   Single argument (-f file.txt):
-    Copies from builder workdir to runner workdir
+    Copies from the builder workdir to the same relative path in the runner workdir
     Example: -f package.json
-    Result: COPY --from=builder /home/node/app/package.json /home/node/app/package.json
+    Result: COPY --from=builder --chown=node:node /home/node/app/package.json ./package.json
 
   Two arguments (-f "src;dst"):
-    Uses full paths for both source and destination
+    A relative src is resolved against the builder workdir; an absolute src is
+    used as given. dst is used as given. At most one ';' is allowed.
     Example: -f "nginx.conf;/etc/nginx/nginx.conf"
-    Result: COPY --from=builder nginx.conf /etc/nginx/nginx.conf
+    Result: COPY --from=builder --chown=node:node /home/node/app/nginx.conf /etc/nginx/nginx.conf
+    Example: -f "/opt/out;/srv/out"
+    Result: COPY --from=builder --chown=node:node /opt/out /srv/out
+
+  The --chown user:group is the runner's (nginx:nginx for the nginx template).
 
 Examples:
   # Basic Next.js project
