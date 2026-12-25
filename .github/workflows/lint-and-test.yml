@@ -76,6 +76,27 @@ jobs:
             echo "$out" | grep -q '^CMD '               || { echo "::error::$t: missing CMD"; exit 1; }
           done
 
+      - name: Default builder/runner images and --builder-image override
+        run: |
+          set -euo pipefail
+          for t in node next nginx strapi; do
+            out="$(./dockerfile.sh -t "$t" -f package.json --dry-run)"
+            echo "$out" | grep -q '^FROM orochinetwork/almalinux:node-dev AS builder' || { echo "::error::$t: builder must default to orochinetwork/almalinux:node-dev"; exit 1; }
+            echo "$out" | grep -q '^ARG BUILDER_WORKDIR=/home/node/app$'              || { echo "::error::$t: builder workdir must be /home/node/app"; exit 1; }
+            echo "$out" | grep -q '^COPY --chown=node:node \. \.$'                     || { echo "::error::$t: builder must copy the context as node:node"; exit 1; }
+            echo "$out" | grep -q ' /home/node/app/package\.json '                     || { echo "::error::$t: runner must copy from /home/node/app"; exit 1; }
+            # Every template, including nginx, honors --builder-image.
+            ./dockerfile.sh -t "$t" --builder-image example/builder:1 -f package.json --dry-run \
+              | grep -q '^FROM example/builder:1 AS builder' || { echo "::error::$t: --builder-image override not honored"; exit 1; }
+          done
+          for t in node next strapi; do
+            ./dockerfile.sh -t "$t" -f package.json --dry-run \
+              | grep -q '^FROM orochinetwork/almalinux:node AS runner' || { echo "::error::$t: runner must default to orochinetwork/almalinux:node"; exit 1; }
+          done
+          ./dockerfile.sh -t nginx -f package.json --dry-run \
+            | grep -q '^FROM nginx:stable-alpine AS runner' || { echo "::error::nginx: runner must be nginx:stable-alpine"; exit 1; }
+          echo "Default and overridden builder/runner images verified"
+
       - name: Strapi template carries its required runtime contract
         run: |
           set -euo pipefail
@@ -83,8 +104,8 @@ jobs:
           # enable corepack (Yarn 4 berry), run in production, and expose 1337.
           out="$(./dockerfile.sh -t strapi -f package.json --dry-run)"
           echo "$out"
-          echo "$out" | grep -q '^FROM orochinetwork/ubuntu:node AS builder' || { echo "::error::strapi: wrong builder image"; exit 1; }
-          echo "$out" | grep -q '^FROM node:22-trixie-slim AS runner'        || { echo "::error::strapi: runner must default to glibc node:22-trixie-slim"; exit 1; }
+          echo "$out" | grep -q '^FROM orochinetwork/almalinux:node-dev AS builder' || { echo "::error::strapi: wrong builder image"; exit 1; }
+          echo "$out" | grep -q '^FROM orochinetwork/almalinux:node AS runner' || { echo "::error::strapi: runner must default to glibc orochinetwork/almalinux:node"; exit 1; }
           echo "$out" | grep -q '^ENV NODE_ENV=production'                   || { echo "::error::strapi: missing NODE_ENV=production"; exit 1; }
           echo "$out" | grep -q '^RUN corepack enable'                       || { echo "::error::strapi: missing corepack enable"; exit 1; }
           echo "$out" | grep -q '^EXPOSE 1337'                               || { echo "::error::strapi: missing EXPOSE 1337"; exit 1; }
@@ -117,6 +138,10 @@ jobs:
           ! ./dockerfile.sh -t node -f "build${nl}" -b true --dry-run 2>/dev/null
           ! ./dockerfile.sh -t node -f package.json -c "[\"x\"]${nl}" -b true --dry-run 2>/dev/null
           ! ./dockerfile.sh -t node -f package.json --run "echo hi${nl}" -b true --dry-run 2>/dev/null
+          ./dockerfile.sh -t node -f package.json -r "x${nl}" -b true --dry-run >/dev/null 2>&1 \
+            && { echo "::error::-r accepted a newline"; exit 1; }
+          ./dockerfile.sh -t node -f package.json --builder-image "x${nl}" -b true --dry-run >/dev/null 2>&1 \
+            && { echo "::error::--builder-image accepted a newline"; exit 1; }
           # More than one ';' in -f is ambiguous (guard vs COPY would disagree).
           ! ./dockerfile.sh -t node -f 'a;b;c' -b true --dry-run 2>/dev/null
           # BASE_REVISION must reject path traversal and shell metacharacters.
@@ -149,8 +174,27 @@ jobs:
             --secret id=npm_access_token,src=token \
             --target builder --load -t devoff-builder-leak-check "$work"
           # The token-bearing credential files must NOT exist in the builder image FS.
-          if docker run --rm devoff-builder-leak-check sh -c 'cat /home/ubuntu/.npmrc /home/ubuntu/.yarnrc.yml 2>/dev/null' | grep -qa "$canary"; then
+          if docker run --rm devoff-builder-leak-check sh -c 'cat /home/node/.npmrc /home/node/.yarnrc.yml 2>/dev/null' | grep -qa "$canary"; then
             echo "::error::npm token persisted in a builder-stage layer"
             exit 1
           fi
           echo "Build secret correctly absent from builder layer"
+          echo "work=$work" >> "$GITHUB_ENV"
+
+      - name: Build full image and assert the runner contract
+        run: |
+          set -euo pipefail
+          # Same generated Dockerfile, built through the runner stage (the image
+          # consumers ship): the default runner must run Node 26 on AlmaLinux as
+          # the non-root node user (uid 1000).
+          DOCKER_BUILDKIT=1 docker buildx build \
+            --secret id=npm_access_token,src=token \
+            --load -t devoff-runner-check "$work"
+          node_version="$(docker run --rm devoff-runner-check node --version)"
+          echo "node --version: $node_version"
+          [[ "$node_version" == v26.* ]] || { echo "::error::runner must ship Node 26, got $node_version"; exit 1; }
+          uid="$(docker run --rm devoff-runner-check id -u)"
+          [[ "$uid" == 1000 ]] || { echo "::error::runner must run as uid 1000 (node), got $uid"; exit 1; }
+          docker run --rm devoff-runner-check sh -c 'cat /etc/os-release' | grep -qxF 'ID="almalinux"' \
+            || { echo "::error::runner must be AlmaLinux"; exit 1; }
+          echo "Runner image contract verified"

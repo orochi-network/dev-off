@@ -24,7 +24,7 @@ All repo must include `./scripts/build-prod.sh`, this will be used to build for 
   - `node`: Using for Node.js application
   - `next`: Using for Next.js application
   - `nginx`: Using for React.js application or static website
-  - `strapi`: Using for Strapi headless CMS (glibc runner `node:22-trixie-slim`, EXPOSE 1337)
+  - `strapi`: Using for Strapi headless CMS (glibc runner `orochinetwork/almalinux:node`, EXPOSE 1337)
 - `-f | --file`: Selected file to copy
 - `-c | --command`: Command to be executed, default to `["npm", "start"]`
 

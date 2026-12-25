@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **`dockerfile.sh` builds on AlmaLinux and Node 26 (breaking).** The builder
+  for every template defaults to `orochinetwork/almalinux:node-dev` (AlmaLinux 10,
+  Node 26, `corepack` enabled), running as `node:node` in `/home/node/app`
+  instead of `orochinetwork/ubuntu:node` as `ubuntu:ubuntu` in `/home/ubuntu/app`.
+  The runner for `node`, `next`, and `strapi` defaults to the glibc image
+  `orochinetwork/almalinux:node` instead of `node:24-alpine` (`node`/`next`) and
+  `node:22-trixie-slim` (`strapi`); `nginx` keeps `nginx:stable-alpine`.
+  `scripts/build-prod-{next,nginx}.sh` mark `/home/node/app` as a git safe
+  directory. Consumers whose local `scripts/build-prod.sh`, absolute `-f
+  "src;dst"` paths, or `--run` commands reference `/home/ubuntu` must switch to
+  `/home/node`; apps that pin Node < 26 must pin a runner (and builder) with `-r`
+  and `--builder-image`. CI builds the full generated image and checks the runner
+  runs Node 26 on AlmaLinux as uid 1000.
+
 ### Removed
 - **GPG commit verification — commit signing is now SSH-only.** Deleted
   `check-gpg.sh`, `security.sh`, `gpg-list.asc`, and the `gpg/` key directory;
@@ -73,6 +88,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   being dash.
 
 ### Added
+- **`dockerfile.sh --builder-image IMAGE`** overrides the builder image for every
+  template, like `-r/--runner-image` does for the runner. The image must provide a
+  `node` user and group with home `/home/node`. The value passes the same
+  newline/carriage-return guard as the other arguments.
 - **`strapi` template** (`dockerfile.sh`): builds a Strapi headless CMS. Builder
   `orochinetwork/ubuntu:node`; runner defaults to the glibc image
   **`node:22-trixie-slim`** (required — Strapi's native `sharp`/`libvips` break on

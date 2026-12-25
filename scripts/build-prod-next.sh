@@ -3,7 +3,7 @@
 # On error exit
 set -euo pipefail
 
-git config --global --add safe.directory /home/ubuntu/app
+git config --global --add safe.directory /home/node/app
 
 # Compute version info
 REV=$(git rev-parse --short HEAD)
