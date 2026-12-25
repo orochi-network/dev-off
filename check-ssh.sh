@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # If base revision was set, we are going to use given revision
-# BASE_REVISION="db70372fd4ecbc111cb195ebe249809d8f0768a3" curl -sL https://...
+# curl -sL https://... | BASE_REVISION="db70372fd4ecbc111cb195ebe249809d8f0768a3" bash
 BASE_REVISION="${BASE_REVISION:-main}"
 # Validate BASE_REVISION before it is interpolated into any fetch URL and before
 # any destructive setup runs. Accept only a git commit SHA, tag, or branch name;
