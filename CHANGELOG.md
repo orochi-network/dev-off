@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   manages its devices (QR codes, config files, revocation). It is covered by
   `checksum.sha256`, and the `vpn-data/` folder where it saves private keys is
   git-ignored.
+- **`install-vpn.sh`** installs `vpn.sh` to `~/.local/bin`, adds that folder to
+  `PATH` and sets up the VPN, all from one `curl ... | sh` line.
 - **`dockerfile.sh --builder-image IMAGE`** overrides the builder image for every
   template, like `-r/--runner-image` does for the runner. The image must provide a
   `node` user and group with home `/home/node`. The value passes the same

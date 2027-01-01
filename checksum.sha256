@@ -2,6 +2,7 @@
 39022db22b91e49fb46b729d9b3ff1e7bd6453e9d58eb953e6294552a10572bd  ./scripts/build-prod-next.sh
 4939e1364e91cfbb589ddf645ae26530a1e4ecbb4e21c607aad8ee64c9414bca  ./scripts/build-prod-node.sh
 50ccbdac6d1352380b4b0c721ef2d89da89ba2fe5b245472af25e1210483439b  ./Dockerfile.template
+5dd09af2d6ed4762a90a512afbd49f4bfd936df159b52cbd6d3293e8937d46d5  ./install-vpn.sh
 6e4f67575755fde65b19ebe35fa2c640e090caebad33ba7ef6cd351686130332  ./ssh-allowed-signers
 9ab7aadcc6e1b808dc179d727a1430c4165857ce765686c9549267d480ea1ec2  ./check-ssh.sh
 b41c9c7b05f48e29f2dcef4a1a54ea0e754075647174d3edbd0adedd4eeefdc6  ./vpn.sh
