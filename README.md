@@ -74,8 +74,14 @@ VPN_PORT=8686 sh`. Set `BASE_REVISION` the same way to install a fixed commit or
 | `vpn.sh qr phone` | Show the QR code again |
 | `vpn.sh config phone` | Print the config file |
 | `vpn.sh list` | Show devices and when they last connected |
-| `vpn.sh remove phone` | Revoke a device |
+| `vpn.sh remove phone` | Revoke a device and wipe its record |
 | `vpn.sh` | Menu |
 
-Private keys and device configs are saved in `~/.local/bin/vpn-data`, next to the
-script. Keep a private copy as a backup and never commit it.
+Private keys and device configs are saved in `~/.vpn`, which only root can read. Keep a
+private copy as a backup and never commit it. To move the VPN to another server, copy
+that folder there and run the `vpn.sh` inside it.
+
+Removing a device overwrites its record in `~/.vpn` 3 times with random data before
+deleting it. Its copy in `/etc/wireguard` is deleted normally, not overwritten.
+SSDs, snapshots and copy-on-write filesystems such as ZFS and Btrfs can still keep old
+copies, and backups you made are not wiped. Those keys can't connect any more either way.
