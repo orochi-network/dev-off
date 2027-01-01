@@ -24,7 +24,8 @@ FILES=(
   check-ssh.sh
   dockerfile.sh
   generate-yarn-npm.sh
-  # Server setup script, downloaded and run as root
+  # Server setup scripts, downloaded and run as root
+  install-vpn.sh
   vpn.sh
   # Template + configs consumed at build time
   Dockerfile.template

@@ -46,28 +46,42 @@ curl -sL https://raw.githubusercontent.com/orochi-network/dev-off/main/dockerfil
 
 ## WireGuard VPN server
 
-`vpn.sh` sets up a WireGuard VPN server on FreeBSD 13.2+, AlmaLinux and most other
-Linux servers. It installs WireGuard if it is missing. Copy it to the server and
-run it as root:
+Log in to your server and run:
 
 ```bash
-scp vpn.sh root@your-server:
-ssh -t root@your-server sh vpn.sh
+curl -fsSL https://raw.githubusercontent.com/orochi-network/dev-off/main/install-vpn.sh | sh
 ```
 
-Allow **UDP port 8686** in your hosting provider's or router's firewall. To use a
-domain name or another port, set `VPN_HOST` and `VPN_PORT` on the first run.
+This installs `vpn.sh` to `~/.local/bin`, adds that folder to your `PATH`, installs
+WireGuard and starts the VPN. Log in again, then add a device and scan its QR code
+with the WireGuard app:
 
-Install the WireGuard app on each device, then manage devices on the server:
+```bash
+vpn.sh add phone
+```
+
+It works on FreeBSD 13.2+, AlmaLinux and most other Linux servers, and needs root,
+`sudo` or `doas`. On FreeBSD, use `fetch -qo -` instead of `curl -fsSL`. Run the same
+line again to update `vpn.sh`; your devices are kept.
+
+Allow **UDP port 8686** in your hosting provider's or router's firewall. To use a
+domain name or another port, set it on the first run: `curl ... | VPN_HOST=vpn.example.com
+VPN_PORT=8686 sh`. Set `BASE_REVISION` the same way to install a fixed commit or tag.
 
 | Command | What it does |
 |---|---|
-| `sh vpn.sh add phone` | Add a device and show its QR code |
-| `sh vpn.sh qr phone` | Show the QR code again |
-| `sh vpn.sh config phone` | Print the config file |
-| `sh vpn.sh list` | Show devices and when they last connected |
-| `sh vpn.sh remove phone` | Revoke a device |
-| `sh vpn.sh` | Menu |
+| `vpn.sh add phone` | Add a device and show its QR code |
+| `vpn.sh qr phone` | Show the QR code again |
+| `vpn.sh config phone` | Print the config file |
+| `vpn.sh list` | Show devices and when they last connected |
+| `vpn.sh remove phone` | Revoke a device and wipe its record |
+| `vpn.sh` | Menu |
 
-Private keys and device configs are saved in `vpn-data`, next to the script. Keep a
-private copy as a backup and never commit it.
+Private keys and device configs are saved in `~/.vpn`, which only root can read. Keep a
+private copy as a backup and never commit it. To move the VPN to another server, copy
+that folder there and run the `vpn.sh` inside it.
+
+Removing a device overwrites its record in `~/.vpn` 3 times with random data before
+deleting it. Its copy in `/etc/wireguard` is deleted normally, not overwritten.
+SSDs, snapshots and copy-on-write filesystems such as ZFS and Btrfs can still keep old
+copies, and backups you made are not wiped. Those keys can't connect any more either way.

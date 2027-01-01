@@ -7,10 +7,10 @@
 #   ./vpn.sh qr <name>       Show a device's QR code again
 #   ./vpn.sh config <name>   Print a device's config file
 #   ./vpn.sh list            List devices and when they last connected
-#   ./vpn.sh remove <name>   Revoke a device
+#   ./vpn.sh remove <name>   Revoke a device and securely wipe its record
 #
-# Everything is saved in one folder, vpn-data, next to this script. To recover
-# the VPN or move it, copy that folder to a server and run the vpn.sh inside it.
+# Everything is saved in one folder, ~/.vpn. To recover the VPN or move it, copy
+# that folder to a server and run the vpn.sh inside it.
 #
 # Optional settings for the first run:
 #   VPN_HOST=vpn.example.com   Address devices connect to (default: public IP)
@@ -38,6 +38,8 @@ WG_DIR=/etc/wireguard
 PARAMS=$WG_DIR/params
 CLIENT_DIR=$WG_DIR/clients
 HERE=$(cd "$(dirname "$0")" && pwd -P)
+# sudo changes HOME, so main passes this on to keep the folder in the user's home.
+DATA_DEFAULT=${VPN_DATA:-${HOME:-/root}/.vpn}
 
 INSTALLER_COMMIT=76c22c1f7cbd8fef329434c1ad33697bc6336bdb
 INSTALLER_SHA256=e47b7754f954e147cc8db98d3c734488d285790409dcb55b06b0e5ad8f9098e9
@@ -51,6 +53,33 @@ die() {
 }
 logged() { "$@" >>"$LOG" 2>&1 </dev/null; }
 usage() { sed -n '5,17s/^# \{0,1\}//p' "$0"; }
+
+# --- Secure wipe ----------------------------------------------------------------
+
+# secure_delete <file>... overwrites each file 3 times with random data, then
+# deletes it. 'shred' does not exist on FreeBSD, so this uses dd.
+secure_delete() {
+	for file in "$@"; do
+		[ -f "$file" ] || continue
+		size=$(($(wc -c <"$file")))
+		for _ in 1 2 3; do
+			[ "$size" -gt 0 ] || break
+			# sync writes each pass to the disk before the next one starts.
+			if ! dd if=/dev/urandom of="$file" bs="$size" count=1 conv=notrunc 2>>"$LOG" || ! sync; then
+				echo "Warning: could not overwrite $file, so it was only deleted" >&2
+				break
+			fi
+		done
+		rm -f "$file"
+	done
+}
+
+# replace_file <new> <file> puts the new version in place, then wipes the old one.
+replace_file() {
+	[ ! -f "$2" ] || ln -f "$2" "$2.old"
+	mv "$1" "$2"
+	secure_delete "$2.old"
+}
 
 # --- State --------------------------------------------------------------------
 
@@ -94,7 +123,7 @@ recover_previous_setup() {
 	rm -rf "${WG_DIR:?}/clients.new"
 }
 
-# --- The vpn-data folder --------------------------------------------------------
+# --- The ~/.vpn folder ----------------------------------------------------------
 
 saved() { sed -n "s/^$1=//p" "$DATA/server.conf"; }
 private_key() { sed -n 's/^PrivateKey = //p' "$CONF"; }
@@ -112,7 +141,7 @@ find_data() {
 	elif is_installed && [ -f "$WG_DIR/data-dir" ]; then
 		DATA=$(cat "$WG_DIR/data-dir")
 	else
-		DATA=$HERE/vpn-data
+		DATA=$DATA_DEFAULT
 	fi
 }
 
@@ -128,12 +157,18 @@ save_data() {
 			HOST=$SERVER_PUB_IP
 			PORT=$SERVER_PORT
 		EOF
-		sed -n '/^### Client /,$p' "$CONF" >"$DATA/peers.conf.new"
+		# Write keys only when they changed, so no stray copies stay on the disk.
+		peers=$(sed -n '/^### Client /,$p' "$CONF")
+		if [ ! -f "$DATA/peers.conf" ] || [ "$peers" != "$(cat "$DATA/peers.conf")" ]; then
+			printf '%s\n' "$peers" >"$DATA/peers.conf.new"
+			replace_file "$DATA/peers.conf.new" "$DATA/peers.conf"
+		fi
 		for conf in "$CLIENT_DIR"/*.conf; do
-			[ ! -f "$conf" ] || cp "$conf" "$DATA/devices/"
+			[ -f "$conf" ] || continue
+			saved_conf=$DATA/devices/$(basename "$conf")
+			[ -f "$saved_conf" ] && [ "$(cat "$conf")" = "$(cat "$saved_conf")" ] || cp "$conf" "$saved_conf"
 		done
 		[ "$HERE" = "$DATA" ] || cp "$0" "$DATA/vpn.sh"
-		mv "$DATA/peers.conf.new" "$DATA/peers.conf"
 		mv "$DATA/server.conf.new" "$DATA/server.conf"
 		echo "$DATA" >"$WG_DIR/data-dir"
 	) || die "could not save to $DATA"
@@ -498,9 +533,11 @@ remove_device() {
 	)
 	mv "$CONF.new" "$CONF"
 	apply_config
-	rm -f "${CLIENT_DIR:?}/${1:?}.conf" "${DATA:?}/devices/${1:?}.conf"
+	rm -f "${CLIENT_DIR:?}/${1:?}.conf"
+	# Only the saved records are wiped. save_data wipes the old peers.conf.
+	secure_delete "${DATA:?}/devices/${1:?}.conf"
 	save_data
-	say "Removed '$1'. It can no longer connect."
+	say "Removed '$1' and wiped it from $DATA. It can no longer connect."
 }
 
 list_devices() {
@@ -625,7 +662,7 @@ main() {
 	if [ "$(id -u)" -ne 0 ]; then
 		for tool in sudo doas; do
 			command -v "$tool" >/dev/null || continue
-			exec "$tool" env VPN_HOST="$HOST" VPN_PORT="${VPN_PORT:-}" sh "$0" "$@"
+			exec "$tool" env VPN_HOST="$HOST" VPN_PORT="${VPN_PORT:-}" VPN_DATA="$DATA_DEFAULT" sh "$0" "$@"
 		done
 		die "run this as root"
 	fi
