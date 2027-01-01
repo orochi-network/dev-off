@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Private keys and device configs saved by vpn.sh
+vpn-data/
+
 # Runtime artifacts produced by the check scripts on CI runners
 .allowed-ssh-fingerprints.txt
 *.bak

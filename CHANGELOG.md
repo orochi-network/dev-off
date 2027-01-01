@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **`vpn.sh`** sets up a WireGuard VPN server on Linux or FreeBSD 13.2+ and
+  manages its devices (QR codes, config files, revocation). It is covered by
+  `checksum.sha256`, and the `vpn-data/` folder where it saves private keys is
+  git-ignored.
 - **`dockerfile.sh --builder-image IMAGE`** overrides the builder image for every
   template, like `-r/--runner-image` does for the runner. The image must provide a
   `node` user and group with home `/home/node`. The value passes the same
